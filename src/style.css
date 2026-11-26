@@ -491,4 +491,154 @@
   .finance-table-card .table-responsive { display: none; }
   .finance-mobile-statement.finance-list { display: flex; margin: 0; padding: 12px; }
   .finance-mobile-statement .finance-card { min-width: 0; }
+  .custom-select-trigger { min-height: 44px; font-size: 14px; }
+}
+
+/* Custom selects alinhados ao layout suave lilas/roxo do site */
+.custom-select {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.custom-select-native {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  pointer-events: none;
+}
+
+.custom-select-trigger {
+  width: 100%;
+  min-height: 43px;
+  padding: 10px 13px;
+  border: 1px solid #e8dfee;
+  border-radius: 9px;
+  background: #fff;
+  color: #705385;
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+
+.custom-select-trigger:hover {
+  border-color: #cfb9df;
+  background: #fcf9fe;
+}
+
+.custom-select.open .custom-select-trigger,
+.custom-select-trigger:focus-visible {
+  outline: none;
+  border-color: #a782c4;
+  box-shadow: 0 0 0 3px #eee6f6;
+  background: #fff;
+}
+
+.custom-select-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.custom-select-arrow {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: #f3ecf8;
+  color: var(--purple);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform .18s ease, background .18s ease, color .18s ease;
+}
+
+.custom-select.open .custom-select-arrow {
+  transform: rotate(180deg);
+  background: var(--purple);
+  color: #fff;
+}
+
+.custom-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  border-radius: 14px;
+  border: 1px solid #dfd1ea;
+  background: #fffdfd;
+  box-shadow: 0 16px 38px #39214726;
+}
+
+.custom-select.open-up .custom-select-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.custom-select-menu[hidden] {
+  display: none;
+}
+
+.custom-select-option {
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #6f5682;
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  transition: background .14s ease, color .14s ease;
+}
+
+.custom-select-option:hover,
+.custom-select-option:focus-visible {
+  outline: none;
+  background: #f5eff9;
+  color: var(--deep);
+}
+
+.custom-select-option[aria-selected="true"] {
+  background: #eee5f5;
+  color: var(--deep);
+  font-weight: 650;
+}
+
+.custom-select-check {
+  color: var(--purple);
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.custom-select-menu::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-select-menu::-webkit-scrollbar-thumb {
+  background: #d8c6e5;
+  border-radius: 999px;
 }

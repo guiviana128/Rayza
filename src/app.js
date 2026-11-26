@@ -337,7 +337,134 @@ function closeDialog(force=false) {
   dialog.close();if(photoPreview){URL.revokeObjectURL(photoPreview);photoPreview=null;}dialog.innerHTML='';editorDirty=false;
   return true;
 }
-function openDialog(content,wide=false) {if(saving)return;dialog.dataset.screen='';editorDirty=false;dialog.innerHTML=content;dialog.className=wide?'wide':'';if(!dialog.open) dialog.showModal();}
+function closeCustomSelects(except=null) {
+  dialog.querySelectorAll('.custom-select.open').forEach(wrap=>{
+    if(wrap===except)return;
+    wrap.classList.remove('open','open-up');
+    const trigger=wrap.querySelector('.custom-select-trigger');
+    const menu=wrap.querySelector('.custom-select-menu');
+    if(trigger)trigger.setAttribute('aria-expanded','false');
+    if(menu)menu.hidden=true;
+  });
+}
+function syncCustomSelect(wrap) {
+  const select=wrap.querySelector('select');
+  const label=wrap.querySelector('.custom-select-label');
+  const menu=wrap.querySelector('.custom-select-menu');
+  if(!select||!label||!menu)return;
+  const current=select.options[select.selectedIndex]||select.options[0];
+  label.textContent=current?current.textContent:'';
+  menu.querySelectorAll('.custom-select-option').forEach(btn=>{
+    const active=btn.dataset.value===select.value;
+    btn.setAttribute('aria-selected',String(active));
+    const check=btn.querySelector('.custom-select-check');
+    if(check)check.textContent=active?'✓':'';
+  });
+}
+function enhanceDialogSelects() {
+  dialog.querySelectorAll('select').forEach(select=>{
+    if(select.dataset.customized)return;
+    select.dataset.customized='1';
+    const wrap=document.createElement('div');
+    wrap.className='custom-select';
+    select.parentNode.insertBefore(wrap,select);
+    wrap.appendChild(select);
+    select.classList.add('custom-select-native');
+    select.tabIndex=-1;
+
+    const trigger=document.createElement('button');
+    trigger.type='button';
+    trigger.className='custom-select-trigger';
+    trigger.setAttribute('aria-haspopup','listbox');
+    trigger.setAttribute('aria-expanded','false');
+    const labelText=select.closest('.field')?.querySelector(':scope > span')?.textContent?.trim();
+    if(labelText)trigger.setAttribute('aria-label',labelText);
+
+    const labelSpan=document.createElement('span');
+    labelSpan.className='custom-select-label';
+    const arrowSpan=document.createElement('span');
+    arrowSpan.className='custom-select-arrow';
+    arrowSpan.setAttribute('aria-hidden','true');
+    arrowSpan.innerHTML='<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    trigger.append(labelSpan,arrowSpan);
+
+    const menu=document.createElement('ul');
+    menu.className='custom-select-menu';
+    menu.setAttribute('role','listbox');
+    menu.hidden=true;
+
+    [...select.options].forEach(opt=>{
+      const li=document.createElement('li');
+      li.setAttribute('role','presentation');
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.className='custom-select-option';
+      btn.setAttribute('role','option');
+      btn.dataset.value=opt.value;
+      const optLabel=document.createElement('span');
+      optLabel.textContent=opt.textContent;
+      const check=document.createElement('span');
+      check.className='custom-select-check';
+      check.setAttribute('aria-hidden','true');
+      btn.append(optLabel,check);
+      btn.addEventListener('click',event=>{
+        event.preventDefault();
+        event.stopPropagation();
+        select.value=opt.value;
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+        syncCustomSelect(wrap);
+        closeCustomSelects();
+        trigger.focus();
+      });
+      li.appendChild(btn);
+      menu.appendChild(li);
+    });
+
+    trigger.addEventListener('click',event=>{
+      event.preventDefault();
+      event.stopPropagation();
+      const willOpen=menu.hidden;
+      closeCustomSelects(wrap);
+      if(willOpen){
+        menu.hidden=false;
+        wrap.classList.add('open');
+        trigger.setAttribute('aria-expanded','true');
+        const rect=trigger.getBoundingClientRect();
+        const bounds=dialog.getBoundingClientRect();
+        const limitBottom=bounds.height?Math.min(window.innerHeight,bounds.bottom):window.innerHeight;
+        const spaceBelow=limitBottom-rect.bottom;
+        const spaceAbove=rect.top-Math.max(0,bounds.top);
+        wrap.classList.toggle('open-up',spaceBelow<230&&spaceAbove>spaceBelow);
+      } else {
+        closeCustomSelects();
+      }
+    });
+
+    trigger.addEventListener('keydown',event=>{
+      const options=[...menu.querySelectorAll('.custom-select-option')];
+      const idx=options.findIndex(b=>b.dataset.value===select.value);
+      if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+        event.preventDefault();
+        const step=event.key==='ArrowDown'?1:-1;
+        const next=options[(idx+step+options.length)%options.length];
+        if(next){
+          select.value=next.dataset.value;
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+          syncCustomSelect(wrap);
+        }
+      } else if(event.key==='Escape'&&!menu.hidden){
+        event.preventDefault();
+        event.stopPropagation();
+        closeCustomSelects();
+      }
+    });
+
+    select.addEventListener('change',()=>syncCustomSelect(wrap));
+    wrap.append(trigger,menu);
+    syncCustomSelect(wrap);
+  });
+}
+function openDialog(content,wide=false) {if(saving)return;dialog.dataset.screen='';editorDirty=false;dialog.innerHTML=content;enhanceDialogSelects();dialog.className=wide?'wide':'';if(!dialog.open) dialog.showModal();}
 function dialogHead(kicker,title) {return `<div class="dialog-heading"><div><span class="eyebrow">${kicker}</span><h2 id="dialog-title">${title}</h2></div><button class="icon-btn" type="button" data-action="close" aria-label="Fechar">${icon('close')}</button></div>`;}
 const field=(label,name,value='',type='text',extra='')=>`<label class="field"><span>${label}</span><input type="${type}" name="${name}" value="${e(value)}" ${extra} /></label>`;
 const textarea=(label,name,value='',max=2000)=>`<label class="field"><span>${label}</span><textarea name="${name}" rows="3" maxlength="${max}">${e(value)}</textarea></label>`;
@@ -540,7 +667,8 @@ document.addEventListener('input',event=> {
   if(dialog.open&&event.target.closest('form'))editorDirty=true;
   if(event.target.id==='memory-search') {const position=event.target.selectionStart;state.search=event.target.value;render();const input=document.querySelector('#memory-search');input.focus();input.setSelectionRange(position,position);}
 });
-dialog.addEventListener('cancel',event=>{event.preventDefault();closeDialog();});
+dialog.addEventListener('click',event=>{if(!event.target.closest('.custom-select'))closeCustomSelects();});
+dialog.addEventListener('cancel',event=>{event.preventDefault();if(dialog.querySelector('.custom-select.open')){closeCustomSelects();return;}closeDialog();});
 // Toques no fundo nunca descartam uma edição, principalmente no teclado do celular.
 dialog.addEventListener('change',event=> {
   if(event.target.closest('form'))editorDirty=true;
