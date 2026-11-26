@@ -424,6 +424,7 @@ function enhanceDialogSelects() {
       event.preventDefault();
       event.stopPropagation();
       const willOpen=menu.hidden;
+      closeCustomDates();
       closeCustomSelects(wrap);
       if(willOpen){
         menu.hidden=false;
@@ -464,7 +465,247 @@ function enhanceDialogSelects() {
     syncCustomSelect(wrap);
   });
 }
-function openDialog(content,wide=false) {if(saving)return;dialog.dataset.screen='';editorDirty=false;dialog.innerHTML=content;enhanceDialogSelects();dialog.className=wide?'wide':'';if(!dialog.open) dialog.showModal();}
+const calendarMonthNames=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function closeCustomDates(except=null) {
+  dialog.querySelectorAll('.custom-date.open').forEach(wrap=>{
+    if(wrap===except)return;
+    wrap.classList.remove('open');
+    const trigger=wrap.querySelector('.custom-date-trigger');
+    const popover=wrap.querySelector('.custom-date-popover');
+    if(trigger)trigger.setAttribute('aria-expanded','false');
+    if(popover)popover.hidden=true;
+  });
+}
+function parseDateInputParts(value,isDateTime) {
+  if(!value)return null;
+  const [datePart,timePart='00:00']=String(value).split('T');
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
+  if(!m)return null;
+  const y=Number(m[1]),mo=Number(m[2])-1,d=Number(m[3]);
+  const [hh='00',mm='00']=(isDateTime?timePart:'00:00').split(':');
+  return {year:y,month:mo,day:d,hour:hh.padStart(2,'0').slice(0,2),minute:mm.padStart(2,'0').slice(0,2)};
+}
+function formatDisplayDateValue(value,isDateTime) {
+  const parts=parseDateInputParts(value,isDateTime);
+  if(!parts)return isDateTime?'dd/mm/aaaa · --:--':'dd/mm/aaaa';
+  const dd=String(parts.day).padStart(2,'0'),mm=String(parts.month+1).padStart(2,'0');
+  return isDateTime?`${dd}/${mm}/${parts.year} · ${parts.hour}:${parts.minute}`:`${dd}/${mm}/${parts.year}`;
+}
+function positionDatePopover(trigger,popover) {
+  const rect=trigger.getBoundingClientRect();
+  const popW=popover.offsetWidth||304,popH=popover.offsetHeight||330;
+  const vw=window.innerWidth,vh=window.innerHeight;
+  let left=Math.max(12,Math.min(rect.left,vw-popW-12));
+  let top=rect.bottom+6;
+  if(top+popH>vh-12 && rect.top-popH-6>=12) top=rect.top-popH-6;
+  else if(top+popH>vh-12) top=Math.max(12,vh-popH-12);
+  popover.style.left=`${left}px`;
+  popover.style.top=`${top}px`;
+}
+function enhanceDialogDates() {
+  dialog.querySelectorAll('input[type="date"],input[type="datetime-local"]').forEach(input=>{
+    if(input.dataset.customizedDate)return;
+    input.dataset.customizedDate='1';
+    const isDateTime=input.type==='datetime-local';
+    const wrap=document.createElement('div');
+    wrap.className='custom-date';
+    input.parentNode.insertBefore(wrap,input);
+    wrap.appendChild(input);
+    input.classList.add('custom-date-native');
+    input.tabIndex=-1;
+
+    const trigger=document.createElement('button');
+    trigger.type='button';
+    trigger.className='custom-date-trigger';
+    trigger.setAttribute('aria-haspopup','dialog');
+    trigger.setAttribute('aria-expanded','false');
+    const labelSpan=input.closest('.field')?.querySelector(':scope > span');
+    if(labelSpan?.textContent) trigger.setAttribute('aria-label',labelSpan.textContent.trim());
+
+    const valSpan=document.createElement('span');
+    valSpan.className='custom-date-value';
+    const iconSpan=document.createElement('span');
+    iconSpan.className='custom-date-icon';
+    iconSpan.setAttribute('aria-hidden','true');
+    iconSpan.innerHTML=icon('calendar');
+    trigger.append(valSpan,iconSpan);
+
+    const popover=document.createElement('div');
+    popover.className='custom-date-popover';
+    popover.setAttribute('role','dialog');
+    popover.setAttribute('aria-label','Escolher data');
+    popover.hidden=true;
+
+    const now=new Date();
+    const initial=parseDateInputParts(input.value,isDateTime);
+    let viewYear=initial?initial.year:now.getFullYear();
+    let viewMonth=initial?initial.month:now.getMonth();
+
+    function syncTrigger() {
+      valSpan.textContent=formatDisplayDateValue(input.value,isDateTime);
+      valSpan.classList.toggle('is-empty',!input.value);
+    }
+
+    function applyValue(nextVal,closeAfter=false) {
+      input.value=nextVal;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+      syncTrigger();
+      renderCalendar();
+      if(closeAfter){closeCustomDates();trigger.focus();}
+    }
+
+    function renderCalendar() {
+      const selected=parseDateInputParts(input.value,isDateTime);
+      const todayY=now.getFullYear(),todayM=now.getMonth(),todayD=now.getDate();
+      const firstDay=new Date(viewYear,viewMonth,1).getDay();
+      const daysInMonth=new Date(viewYear,viewMonth+1,0).getDate();
+      const prevMonthDays=new Date(viewYear,viewMonth,0).getDate();
+
+      const cells=[];
+      for(let i=firstDay-1;i>=0;i--){
+        const d=prevMonthDays-i;
+        const m=viewMonth===0?11:viewMonth-1;
+        const y=viewMonth===0?viewYear-1:viewYear;
+        cells.push({y,m,d,outside:true});
+      }
+      for(let d=1;d<=daysInMonth;d++){
+        cells.push({y:viewYear,m:viewMonth,d,outside:false});
+      }
+      const rem=cells.length%7===0?0:7-(cells.length%7);
+      for(let d=1;d<=rem;d++){
+        const m=viewMonth===11?0:viewMonth+1;
+        const y=viewMonth===11?viewYear+1:viewYear;
+        cells.push({y,m,d,outside:true});
+      }
+
+      const curHour=selected?selected.hour:String(now.getHours()).padStart(2,'0');
+      const curMin=selected?selected.minute:String(now.getMinutes()).padStart(2,'0');
+
+      popover.innerHTML=`
+        <div class="custom-date-head">
+          <div class="custom-date-nav-group">
+            <button type="button" class="custom-date-nav" data-cal="prev-year" aria-label="Ano anterior">«</button>
+            <button type="button" class="custom-date-nav" data-cal="prev-month" aria-label="Mês anterior">‹</button>
+          </div>
+          <strong class="custom-date-title">${calendarMonthNames[viewMonth]} ${viewYear}</strong>
+          <div class="custom-date-nav-group">
+            <button type="button" class="custom-date-nav" data-cal="next-month" aria-label="Próximo mês">›</button>
+            <button type="button" class="custom-date-nav" data-cal="next-year" aria-label="Próximo ano">»</button>
+          </div>
+        </div>
+        <div class="custom-date-weekdays" aria-hidden="true">
+          <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+        </div>
+        <div class="custom-date-grid">
+          ${cells.map(c=>{
+            const isToday=c.y===todayY&&c.m===todayM&&c.d===todayD;
+            const isSel=selected&&c.y===selected.year&&c.m===selected.month&&c.d===selected.day;
+            const iso=`${c.y}-${String(c.m+1).padStart(2,'0')}-${String(c.d).padStart(2,'0')}`;
+            return `<button type="button" class="custom-date-day ${c.outside?'is-outside':''} ${isToday?'is-today':''} ${isSel?'is-selected':''}" data-pick="${iso}">${c.d}</button>`;
+          }).join('')}
+        </div>
+        ${isDateTime?`<div class="custom-date-time"><span>Horário</span><div class="custom-date-time-inputs"><input type="number" min="0" max="23" data-time="hour" value="${curHour}" aria-label="Hora" /><b>:</b><input type="number" min="0" max="59" data-time="minute" value="${curMin}" aria-label="Minutos" /></div></div>`:''}
+        <div class="custom-date-foot">
+          ${input.required?'':'<button type="button" class="custom-date-action" data-cal="clear">Limpar</button>'}
+          <button type="button" class="custom-date-action today" data-cal="today">Hoje</button>
+          ${isDateTime?'<button type="button" class="custom-date-action apply" data-cal="apply">Pronto</button>':''}
+        </div>
+      `;
+    }
+
+    popover.addEventListener('click',event=>{
+      if(event.target.closest('input[data-time]')){event.stopPropagation();return;}
+      event.preventDefault();
+      event.stopPropagation();
+      const nav=event.target.closest('[data-cal]');
+      if(nav){
+        const act=nav.dataset.cal;
+        if(act==='prev-month'){if(viewMonth===0){viewMonth=11;viewYear--;}else viewMonth--;renderCalendar();}
+        else if(act==='next-month'){if(viewMonth===11){viewMonth=0;viewYear++;}else viewMonth++;renderCalendar();}
+        else if(act==='prev-year'){viewYear--;renderCalendar();}
+        else if(act==='next-year'){viewYear++;renderCalendar();}
+        else if(act==='clear'){applyValue('',true);}
+        else if(act==='today'){
+          const y=now.getFullYear(),m=now.getMonth(),d=now.getDate();
+          viewYear=y;viewMonth=m;
+          const iso=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+          const cur=parseDateInputParts(input.value,isDateTime);
+          const hh=cur?cur.hour:String(now.getHours()).padStart(2,'0');
+          const mm=cur?cur.minute:String(now.getMinutes()).padStart(2,'0');
+          applyValue(isDateTime?`${iso}T${hh}:${mm}`:iso,!isDateTime);
+        }
+        else if(act==='apply'){closeCustomDates();trigger.focus();}
+        return;
+      }
+      const dayBtn=event.target.closest('[data-pick]');
+      if(dayBtn){
+        const iso=dayBtn.dataset.pick;
+        const [py,pm]=iso.split('-').map(Number);
+        viewYear=py;viewMonth=pm-1;
+        if(isDateTime){
+          const hInput=popover.querySelector('[data-time="hour"]');
+          const mInput=popover.querySelector('[data-time="minute"]');
+          const hh=String(Math.max(0,Math.min(23,Number(hInput?.value||0)))).padStart(2,'0');
+          const mm=String(Math.max(0,Math.min(59,Number(mInput?.value||0)))).padStart(2,'0');
+          applyValue(`${iso}T${hh}:${mm}`,false);
+        } else {
+          applyValue(iso,true);
+        }
+      }
+    });
+
+    popover.addEventListener('change',event=>{
+      if(!event.target.matches('[data-time]'))return;
+      event.stopPropagation();
+      const hInput=popover.querySelector('[data-time="hour"]');
+      const mInput=popover.querySelector('[data-time="minute"]');
+      const hh=String(Math.max(0,Math.min(23,Number(hInput?.value||0)))).padStart(2,'0');
+      const mm=String(Math.max(0,Math.min(59,Number(mInput?.value||0)))).padStart(2,'0');
+      if(hInput)hInput.value=hh;
+      if(mInput)mInput.value=mm;
+      const cur=parseDateInputParts(input.value,true);
+      const base=cur?`${cur.year}-${String(cur.month+1).padStart(2,'0')}-${String(cur.day).padStart(2,'0')}`:dateKey(now);
+      input.value=`${base}T${hh}:${mm}`;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+      syncTrigger();
+    });
+
+    trigger.addEventListener('click',event=>{
+      event.preventDefault();
+      event.stopPropagation();
+      const willOpen=popover.hidden;
+      closeCustomSelects();
+      closeCustomDates(wrap);
+      if(willOpen){
+        const parsed=parseDateInputParts(input.value,isDateTime);
+        if(parsed){viewYear=parsed.year;viewMonth=parsed.month;}
+        renderCalendar();
+        popover.hidden=false;
+        wrap.classList.add('open');
+        trigger.setAttribute('aria-expanded','true');
+        positionDatePopover(trigger,popover);
+      } else {
+        closeCustomDates();
+      }
+    });
+
+    if(labelSpan){
+      labelSpan.addEventListener('click',event=>{
+        event.preventDefault();
+        trigger.focus();
+        trigger.click();
+      });
+    }
+
+    input.addEventListener('change',syncTrigger);
+    input.addEventListener('input',syncTrigger);
+    wrap.append(trigger,popover);
+    syncTrigger();
+  });
+}
+function openDialog(content,wide=false) {if(saving)return;dialog.dataset.screen='';editorDirty=false;dialog.innerHTML=content;enhanceDialogSelects();enhanceDialogDates();dialog.className=wide?'wide':'';if(!dialog.open) dialog.showModal();}
 function dialogHead(kicker,title) {return `<div class="dialog-heading"><div><span class="eyebrow">${kicker}</span><h2 id="dialog-title">${title}</h2></div><button class="icon-btn" type="button" data-action="close" aria-label="Fechar">${icon('close')}</button></div>`;}
 const field=(label,name,value='',type='text',extra='')=>`<label class="field"><span>${label}</span><input type="${type}" name="${name}" value="${e(value)}" ${extra} /></label>`;
 const textarea=(label,name,value='',max=2000)=>`<label class="field"><span>${label}</span><textarea name="${name}" rows="3" maxlength="${max}">${e(value)}</textarea></label>`;
@@ -667,8 +908,9 @@ document.addEventListener('input',event=> {
   if(dialog.open&&event.target.closest('form'))editorDirty=true;
   if(event.target.id==='memory-search') {const position=event.target.selectionStart;state.search=event.target.value;render();const input=document.querySelector('#memory-search');input.focus();input.setSelectionRange(position,position);}
 });
-dialog.addEventListener('click',event=>{if(!event.target.closest('.custom-select'))closeCustomSelects();});
-dialog.addEventListener('cancel',event=>{event.preventDefault();if(dialog.querySelector('.custom-select.open')){closeCustomSelects();return;}closeDialog();});
+dialog.addEventListener('click',event=>{if(!event.target.closest('.custom-select'))closeCustomSelects();if(!event.target.closest('.custom-date'))closeCustomDates();});
+dialog.addEventListener('scroll',()=>{if(dialog.querySelector('.custom-date.open'))closeCustomDates();});
+dialog.addEventListener('cancel',event=>{event.preventDefault();if(dialog.querySelector('.custom-select.open,.custom-date.open')){closeCustomSelects();closeCustomDates();return;}closeDialog();});
 // Toques no fundo nunca descartam uma edição, principalmente no teclado do celular.
 dialog.addEventListener('change',event=> {
   if(event.target.closest('form'))editorDirty=true;

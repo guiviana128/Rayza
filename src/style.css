@@ -642,3 +642,317 @@
   background: #d8c6e5;
   border-radius: 999px;
 }
+
+/* Custom date & datetime calendar aligned with Rayza's lilac/plum design */
+.custom-date {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.custom-date-native {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  pointer-events: none;
+}
+
+.custom-date-trigger {
+  width: 100%;
+  min-height: 43px;
+  padding: 10px 13px;
+  border: 1px solid #e8dfee;
+  border-radius: 9px;
+  background: #fff;
+  color: #705385;
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+
+.custom-date-trigger:hover {
+  border-color: #cfb9df;
+  background: #fcf9fe;
+}
+
+.custom-date.open .custom-date-trigger,
+.custom-date-trigger:focus-visible {
+  outline: none;
+  border-color: #a782c4;
+  box-shadow: 0 0 0 3px #eee6f6;
+  background: #fff;
+}
+
+.custom-date-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-date-value.is-empty {
+  color: #cabbd3;
+}
+
+.custom-date-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #f3ecf8;
+  color: var(--purple);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .18s ease, color .18s ease;
+}
+
+.custom-date.open .custom-date-icon {
+  background: var(--purple);
+  color: #fff;
+}
+
+.custom-date-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.custom-date-popover {
+  position: fixed;
+  z-index: 60;
+  width: min(304px, calc(100vw - 32px));
+  padding: 16px 16px 14px;
+  border-radius: 18px;
+  border: 1px solid #dfd1ea;
+  background: #fffdfd;
+  box-shadow: 0 20px 46px #3921472e;
+}
+
+.custom-date-popover[hidden] {
+  display: none;
+}
+
+.custom-date-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.custom-date-title {
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 400;
+  color: var(--deep);
+  text-transform: capitalize;
+  letter-spacing: -.3px;
+  line-height: 1.1;
+  text-align: center;
+  flex: 1;
+}
+
+.custom-date-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.custom-date-nav {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #f5eff9;
+  color: var(--purple);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background .15s ease, color .15s ease;
+}
+
+.custom-date-nav:hover {
+  background: #e9dcf2;
+  color: var(--deep);
+}
+
+.custom-date-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+  margin-bottom: 6px;
+}
+
+.custom-date-weekdays span {
+  font-size: 10px;
+  font-weight: 650;
+  color: #a692b6;
+  padding: 2px 0;
+}
+
+.custom-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.custom-date-day {
+  height: 34px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #5b387d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  font-variant-numeric: tabular-nums;
+  transition: background .14s ease, color .14s ease, transform .12s ease;
+}
+
+.custom-date-day:hover {
+  background: #f0e7f7;
+  color: var(--deep);
+}
+
+.custom-date-day.is-outside {
+  color: #cbbcd7;
+}
+
+.custom-date-day.is-today {
+  background: #faf6fc;
+  border: 1px solid #bda2d2;
+  color: var(--deep);
+  font-weight: 650;
+}
+
+.custom-date-day.is-today::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--purple);
+}
+
+.custom-date-day.is-selected {
+  background: var(--purple);
+  color: #fff;
+  border-color: var(--purple);
+  font-weight: 650;
+  box-shadow: 0 4px 12px #77529d38;
+}
+
+.custom-date-day.is-selected::after {
+  background: #fff;
+}
+
+.custom-date-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: #faf6fc;
+  border: 1px solid #ece2f3;
+}
+
+.custom-date-time > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #846a98;
+}
+
+.custom-date-time-inputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.custom-date-time-inputs input {
+  width: 44px;
+  min-height: 32px !important;
+  padding: 4px 6px !important;
+  text-align: center;
+  font-size: 13px !important;
+  font-weight: 600;
+  color: var(--deep) !important;
+  border: 1px solid #e2d5ec !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-date-time-inputs b {
+  color: #9b83ac;
+  font-weight: 600;
+}
+
+.custom-date-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid #f1eaf6;
+}
+
+.custom-date-action {
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8b739d;
+  background: transparent;
+  transition: background .15s ease, color .15s ease;
+}
+
+.custom-date-action:hover {
+  background: #f5eff9;
+  color: var(--deep);
+}
+
+.custom-date-action.today {
+  background: #f0e8f6;
+  color: var(--purple);
+  margin-left: auto;
+}
+
+.custom-date-action.today:hover {
+  background: #e5d7f0;
+}
+
+.custom-date-action.apply {
+  background: var(--purple);
+  color: #fff;
+}
+
+.custom-date-action.apply:hover {
+  background: var(--deep);
+}
+
+@media(max-width:768px) {
+  .custom-date-trigger { min-height: 44px; font-size: 14px; }
+  .custom-date-day { height: 38px; font-size: 13px; }
+  .custom-date-nav { width: 32px; height: 32px; }
+}
